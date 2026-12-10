@@ -121,11 +121,12 @@ runs:
         set -uo pipefail
         url=$(jq -r '.target.url' "$RUNNER_TEMP/pr-risk.json")
         repo=$(echo "$url" | sed -E 's#https?://[^/]+/([^/]+/[^/]+)/pull/[0-9]+.*#\1#')
-        declare -A colors=([low]=2ea043 [medium]=d4a72c [high]=fb8500 [critical]=cf222e)
-        for l in low medium high critical; do gh label create "risk:$l" -R "$repo" --color "${colors[$l]}" --description "pr-risk-score" 2>/dev/null || true; done
+        for entry in low:2ea043 medium:d4a72c high:fb8500 critical:cf222e; do
+          gh label create "risk:${entry%%:*}" -R "$repo" --color "${entry#*:}" --description "pr-risk-score" 2>/dev/null || true
+        done
         gh label create needs-human-review -R "$repo" --color 5319e7 --description "pr-risk-score: a human must review" 2>/dev/null || true
         want="risk:$(echo "$LEVEL" | tr '[:upper:]' '[:lower:]')"
-        remove=$(for l in low medium high critical; do [ "risk:$l" != "$want" ] && printf 'risk:%s,' "$l"; done)
+        remove=$(for l in low medium high critical; do if [ "risk:$l" != "$want" ]; then printf 'risk:%s,' "$l"; fi; done)
         if [ "$HUMAN" = "true" ]; then add="$want,needs-human-review"; else add="$want"; remove="${remove}needs-human-review,"; fi
         gh pr edit "$url" --add-label "$add" --remove-label "${remove%,}" > /dev/null \
           || echo "::warning::Could not update labels (token lacks write access?)"
